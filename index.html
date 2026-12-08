@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Auto Clicker — Dots & Swipe Groups</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Top Bar */
+  .top-bar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 9px 12px;
+  }
+  .top-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #58a6ff;
+  }
+  #mainToggleBtn {
+    border: none;
+    border-radius: 9px;
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    background: #238636;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #mainToggleBtn.is-on {
+    background: #da3633;
+  }
+
+  /* Floating Auto Clicker Window */
+  #clickerWindow {
+    position: fixed;
+    top: 70px;
+    left: 14px;
+    width: 266px;
+    z-index: 85;
+    display: none;
+    background: #161b22;
+    border: 1px solid #58a6ff;
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+    overflow: hidden;
+  }
+  #clickerWindow.open {
+    display: block;
+  }
+  .win-drag {
+    background: #1c2128;
+    border-bottom: 1px solid #30363d;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #58a6ff;
+    cursor: grab;
+    touch-action: none;
+  }
+  .win-content {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .field-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .field-row label {
+    color: #8b949e;
+    font-size: 11px;
+  }
+  .field-row input {
+    width: 96px;
+    background: #0d1117;
+    color: #e6edf3;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .btn {
+    border: 1px solid #30363d;
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6edf3;
+    background: #21262d;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .btn-blue { background: #1f6feb; border-color: #388bfd; color: #fff; }
+  .btn-green { background: #238636; border-color: #2ea043; color: #fff; }
+  .btn-red { background: #da3633; border-color: #f85149; color: #fff; }
+  .info-strip {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 11px;
+    color: #7ee787;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Group Connector Lines */
+  #linksSvg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 62;
+    pointer-events: none;
+  }
+
+  /* Click Dots (Allow overlapping/touching freely) */
+  .click-dot {
+    position: fixed;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    color: #fff;
+    background: rgba(31, 111, 235, 0.85);
+    border: 2px solid #79c0ff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .click-dot.grouped {
+    background: rgba(217, 119, 6, 0.88);
+    border-color: #fde68a;
+  }
+  .click-dot.firing {
+    transform: translate(-50%, -50%) scale(1.16);
+    background: rgba(35, 134, 54, 0.95);
+    border-color: #7ee787;
+  }
+  .dot-num {
+    font-size: 12px;
+    line-height: 1;
+  }
+  .dot-grp {
+    font-size: 9px;
+    line-height: 1.1;
+    margin-top: 2px;
+    color: #fde68a;
+  }
+
+  /* Per-Dot Editor GUI (Only shown when a dot is clicked) */
+  #dotEditorGui {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 280px;
+    z-index: 95;
+    display: none;
+    background: #161b22;
+    border: 1px solid #d29922;
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.82);
+    overflow: hidden;
+  }
+  #dotEditorGui.open {
+    display: block;
+  }
+  .dot-gui-head {
+    background: #1c2128;
+    border-bottom: 1px solid #30363d;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fde68a;
+  }
+  .dot-gui-body {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .dot-gui-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dot-gui-row label {
+    color: #8b949e;
+    font-size: 11px;
+  }
+  .dot-gui-row input[type="text"] {
+    width: 110px;
+    background: #0d1117;
+    color: #e6edf3;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .dot-gui-row input[type="range"] {
+    width: 125px;
+  }
+  .dot-gui-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <span class="top-title">⚡ Auto Clicker</span>
+  <button id="mainToggleBtn" onclick="toggleFloatingWindow()">ON</button>
+</div>
+
+<svg id="linksSvg"></svg>
+
+<!-- Main Floating Auto Clicker Window -->
+<div id="clickerWindow">
+  <div id="clickerWinDrag" class="win-drag">
+    <span>🖱️ Auto Clicker</span>
+    <span style="font-size:10px;color:#8b949e;">DRAG</span>
+  </div>
+  <div class="win-content">
+    <div class="field-row">
+      <label for="clickDelaySec">Click / Swipe Delay (sec)</label>
+      <input id="clickDelaySec" type="number" min="0.05" max="60" step="0.1" value="2" />
+    </div>
+    <button class="btn btn-blue" onclick="addClickDot()">+ Add Click Dot</button>
+    <button id="activateClickBtn" class="btn btn-green" onclick="toggleActivateClick()">Activate Click: OFF</button>
+    <div class="info-strip">
+      <span id="engineStatus">IDLE</span>
+      <span id="dotSummary">Dots: 0</span>
+    </div>
+  </div>
+</div>
+
+<!-- Dot-Specific Editor GUI (Opens only when clicking a dot) -->
+<div id="dotEditorGui">
+  <div class="dot-gui-head">
+    <span id="editingDotTitle">Dot #1 Settings</span>
+    <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="closeDotGui()">×</button>
+  </div>
+  <div class="dot-gui-body">
+    <div class="dot-gui-row">
+      <label for="dotGroupInput">Group Number</label>
+      <input id="dotGroupInput" type="text" placeholder="e.g. 5 (blank = tap)" oninput="onGroupInputChange()" />
+    </div>
+    <div class="dot-gui-row">
+      <label for="dotSizeRange">Dot Size (<span id="dotSizeVal">42</span>px)</label>
+      <input id="dotSizeRange" type="range" min="24" max="96" step="2" value="42" oninput="onSizeRangeChange()" />
+    </div>
+    <div class="dot-gui-actions">
+      <button class="btn btn-red" onclick="deleteSelectedDot()">Delete Dot</button>
+      <button class="btn" onclick="closeDotGui()">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const mainToggleBtn = document.getElementById("mainToggleBtn");
+const clickerWindow = document.getElementById("clickerWindow");
+const clickerWinDrag = document.getElementById("clickerWinDrag");
+const clickDelaySec = document.getElementById("clickDelaySec");
+const activateClickBtn = document.getElementById("activateClickBtn");
+const engineStatus = document.getElementById("engineStatus");
+const dotSummary = document.getElementById("dotSummary");
+const linksSvg = document.getElementById("linksSvg");
+
+const dotEditorGui = document.getElementById("dotEditorGui");
+const editingDotTitle = document.getElementById("editingDotTitle");
+const dotGroupInput = document.getElementById("dotGroupInput");
+const dotSizeRange = document.getElementById("dotSizeRange");
+const dotSizeVal = document.getElementById("dotSizeVal");
+
+let windowVisible = false;
+let clickActive = false;
+let loopHandle = null;
+let nextDotIndex = 0;
+let selectedDot = null;
+const allDots = [];
+
+// Tracks current swipe direction ("forward" or "backward") per group key
+const groupSwipeDir = new Map();
+
+function updateSummary() {
+  dotSummary.textContent = `Dots: ${allDots.length}`;
+}
+
+function applyDotVisual(dot) {
+  dot.el.style.width = `${dot.size}px`;
+  dot.el.style.height = `${dot.size}px`;
+  dot.el.style.left = `${dot.x}px`;
+  dot.el.style.top = `${dot.y}px`;
+  dot.el.style.transform = "translate(-50%, -50%)";
+  dot.el.style.zIndex = `${70 + dot.id}`;
+
+  const grpLabel = dot.el.querySelector(".dot-grp");
+  if (dot.group) {
+    dot.el.classList.add("grouped");
+    grpLabel.textContent = `G:${dot.group}`;
+  } else {
+    dot.el.classList.remove("grouped");
+    grpLabel.textContent = "TAP";
+  }
+}
+
+function redrawGroupConnectors() {
+  linksSvg.innerHTML = "";
+  if (!windowVisible) return;
+
+  const byGroup = new Map();
+  for (const d of allDots) {
+    if (!d.group) continue;
+    if (!byGroup.has(d.group)) byGroup.set(d.group, []);
+    byGroup.get(d.group).push(d);
+  }
+
+  for (const [, list] of byGroup.entries()) {
+    if (list.length < 2) continue;
+    for (let i = 0; i < list.length - 1; i++) {
+      const a = list[i];
+      const b = list[i + 1];
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", a.x);
+      line.setAttribute("y1", a.y);
+      line.setAttribute("x2", b.x);
+      line.setAttribute("y2", b.y);
+      line.setAttribute("stroke", "#fde68a");
+      line.setAttribute("stroke-width", "3");
+      line.setAttribute("stroke-dasharray", "6 5");
+      linksSvg.appendChild(line);
+    }
+  }
+}
+
+function openDotGui(dot) {
+  selectedDot = dot;
+  editingDotTitle.textContent = `Dot #${dot.id} Settings`;
+  dotGroupInput.value = dot.group || "";
+  dotSizeRange.value = String(dot.size);
+  dotSizeVal.textContent = String(dot.size);
+  dotEditorGui.classList.add("open");
+}
+
+function closeDotGui() {
+  dotEditorGui.classList.remove("open");
+  selectedDot = null;
+}
+
+function onGroupInputChange() {
+  if (!selectedDot) return;
+  selectedDot.group = dotGroupInput.value.trim();
+  applyDotVisual(selectedDot);
+  redrawGroupConnectors();
+}
+
+function onSizeRangeChange() {
+  if (!selectedDot) return;
+  selectedDot.size = Number(dotSizeRange.value) || 42;
+  dotSizeVal.textContent = String(selectedDot.size);
+  applyDotVisual(selectedDot);
+}
+
+function deleteSelectedDot() {
+  if (!selectedDot) return;
+  const idx = allDots.indexOf(selectedDot);
+  if (idx !== -1) {
+    allDots[idx].el.remove();
+    allDots.splice(idx, 1);
+  }
+  closeDotGui();
+  updateSummary();
+  redrawGroupConnectors();
+}
+
+function addClickDot() {
+  nextDotIndex += 1;
+  const id = nextDotIndex;
+  const el = document.createElement("div");
+  el.className = "click-dot";
+  el.innerHTML = `<span class="dot-num">${id}</span><span class="dot-grp">TAP</span>`;
+
+  const startX = Math.min(window.innerWidth - 50, 95 + ((id - 1) * 44) % 190);
+  const startY = Math.min(window.innerHeight - 70, 210 + ((id - 1) * 34) % 160);
+
+  const dot = {
+    id,
+    el,
+    x: startX,
+    y: startY,
+    size: 42,
+    group: ""
+  };
+
+  applyDotVisual(dot);
+  document.body.appendChild(el);
+  allDots.push(dot);
+  updateSummary();
+
+  let dragging = false;
+  let movedDistance = 0;
+  let pointerDownX = 0;
+  let pointerDownY = 0;
+  let originX = dot.x;
+  let originY = dot.y;
+
+  el.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    dragging = true;
+    movedDistance = 0;
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+    originX = dot.x;
+    originY = dot.y;
+    el.setPointerCapture?.(e.pointerId);
+  });
+
+  el.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - pointerDownX;
+    const dy = e.clientY - pointerDownY;
+    movedDistance = Math.hypot(dx, dy);
+
+    // Allow dots to be dragged anywhere on screen, including touching/overlapping other dots
+    dot.x = Math.max(12, Math.min(window.innerWidth - 12, originX + dx));
+    dot.y = Math.max(58, Math.min(window.innerHeight - 12, originY + dy));
+    applyDotVisual(dot);
+    redrawGroupConnectors();
+  });
+
+  const finishPointer = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    try { el.releasePointerCapture?.(e.pointerId); } catch (_) {}
+    if (movedDistance < 8) {
+      openDotGui(dot);
+    }
+  };
+
+  el.addEventListener("pointerup", finishPointer);
+  el.addEventListener("pointercancel", finishPointer);
+}
+
+function triggerClickAt(dot) {
+  dot.el.classList.add("firing");
+  setTimeout(() => dot.el.classList.remove("firing"), 180);
+
+  const target = document.elementFromPoint(dot.x, dot.y);
+  if (target && !clickerWindow.contains(target) && !dotEditorGui.contains(target) && target !== mainToggleBtn) {
+    try {
+      target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: dot.x, clientY: dot.y }));
+      target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: dot.x, clientY: dot.y }));
+      target.click?.();
+    } catch (_) {}
+  }
+}
+
+function triggerSwipeBetween(fromDot, toDot) {
+  fromDot.el.classList.add("firing");
+  toDot.el.classList.add("firing");
+  setTimeout(() => {
+    fromDot.el.classList.remove("firing");
+    toDot.el.classList.remove("firing");
+  }, 220);
+
+  const startEl = document.elementFromPoint(fromDot.x, fromDot.y);
+  const endEl = document.elementFromPoint(toDot.x, toDot.y);
+
+  try {
+    startEl?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: fromDot.x, clientY: fromDot.y }));
+    const steps = 8;
+    for (let i = 1; i <= steps; i++) {
+      const ix = fromDot.x + ((toDot.x - fromDot.x) * i) / steps;
+      const iy = fromDot.y + ((toDot.y - fromDot.y) * i) / steps;
+      const stepEl = document.elementFromPoint(ix, iy) || startEl;
+      stepEl?.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: ix, clientY: iy }));
+    }
+    (endEl || startEl)?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: toDot.x, clientY: toDot.y }));
+  } catch (_) {}
+}
+
+function executeStepCycle() {
+  if (!clickActive) return;
+
+  // 1. Dots without a group number click on their own
+  const ungrouped = allDots.filter((d) => !d.group);
+  for (const d of ungrouped) {
+    triggerClickAt(d);
+  }
+
+  // 2. Dots sharing the same group number connect and swipe back and forth
+  const groups = new Map();
+  for (const d of allDots) {
+    if (!d.group) continue;
+    if (!groups.has(d.group)) groups.set(d.group, []);
+    groups.get(d.group).push(d);
+  }
+
+  let activeSwipeText = "";
+  for (const [grpKey, members] of groups.entries()) {
+    if (members.length < 2) {
+      triggerClickAt(members[0]);
+      continue;
+    }
+    const a = members[0];
+    const b = members[members.length - 1];
+    const dir = groupSwipeDir.get(grpKey) || "forward";
+    if (dir === "forward") {
+      triggerSwipeBetween(a, b);
+      groupSwipeDir.set(grpKey, "backward");
+      activeSwipeText = `G${grpKey}: ${a.id}→${b.id}`;
+    } else {
+      triggerSwipeBetween(b, a);
+      groupSwipeDir.set(grpKey, "forward");
+      activeSwipeText = `G${grpKey}: ${b.id}→${a.id}`;
+    }
+  }
+
+  engineStatus.textContent = activeSwipeText || (ungrouped.length ? "CLICKING" : "ACTIVE");
+
+  const delaySeconds = Math.max(0.05, Number(clickDelaySec.value) || 2);
+  loopHandle = setTimeout(executeStepCycle, delaySeconds * 1000);
+}
+
+function stopActivateClick() {
+  clickActive = false;
+  clearTimeout(loopHandle);
+  loopHandle = null;
+  activateClickBtn.textContent = "Activate Click: OFF";
+  activateClickBtn.classList.remove("btn-red");
+  activateClickBtn.classList.add("btn-green");
+  engineStatus.textContent = "IDLE";
+}
+
+function toggleActivateClick() {
+  if (!clickActive) {
+    clickActive = true;
+    activateClickBtn.textContent = "Activate Click: ON";
+    activateClickBtn.classList.remove("btn-green");
+    activateClickBtn.classList.add("btn-red");
+    executeStepCycle();
+  } else {
+    stopActivateClick();
+  }
+}
+
+function toggleFloatingWindow() {
+  if (!windowVisible) {
+    windowVisible = true;
+    mainToggleBtn.textContent = "OFF";
+    mainToggleBtn.classList.add("is-on");
+    clickerWindow.classList.add("open");
+    redrawGroupConnectors();
+  } else {
+    windowVisible = false;
+    stopActivateClick();
+    closeDotGui();
+    mainToggleBtn.textContent = "ON";
+    mainToggleBtn.classList.remove("is-on");
+    clickerWindow.classList.remove("open");
+    redrawGroupConnectors();
+  }
+}
+
+// Dragging the main floating window
+let winDrag = false, wStartX = 0, wStartY = 0, wOrigX = 14, wOrigY = 70;
+clickerWinDrag.addEventListener("pointerdown", (e) => {
+  winDrag = true;
+  const rect = clickerWindow.getBoundingClientRect();
+  wOrigX = rect.left;
+  wOrigY = rect.top;
+  wStartX = e.clientX;
+  wStartY = e.clientY;
+  clickerWinDrag.setPointerCapture?.(e.pointerId);
+});
+clickerWinDrag.addEventListener("pointermove", (e) => {
+  if (!winDrag) return;
+  const nx = Math.max(8, Math.min(window.innerWidth - clickerWindow.offsetWidth - 8, wOrigX + (e.clientX - wStartX)));
+  const ny = Math.max(64, Math.min(window.innerHeight - clickerWindow.offsetHeight - 8, wOrigY + (e.clientY - wStartY)));
+  clickerWindow.style.left = `${nx}px`;
+  clickerWindow.style.top = `${ny}px`;
+});
+const stopWinDrag = (e) => {
+  if (!winDrag) return;
+  winDrag = false;
+  try { clickerWinDrag.releasePointerCapture?.(e.pointerId); } catch (_) {}
+};
+clickerWinDrag.addEventListener("pointerup", stopWinDrag);
+clickerWinDrag.addEventListener("pointercancel", stopWinDrag);
+</script>
+</body>
+  </html>
+  
